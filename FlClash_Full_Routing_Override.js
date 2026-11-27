@@ -27,7 +27,6 @@ function main(config) {
 
   var G = {
     main: "🚀 节点总选择",
-    manual: "🖐️ 手动选择",
     auto: "♻️ 全局自动测速",
     fallback: "🛟 故障自动切换",
     ai: "🤖 AI 服务",
@@ -174,15 +173,10 @@ function main(config) {
   });
 
   var TEST_URL = "https://www.gstatic.com/generate_204";
-  var TEST_INTERVAL = 600;
-  var TEST_TIMEOUT = 5000;
+  var TEST_INTERVAL = 900;
+  var TEST_TIMEOUT = 3000;
   var nodeChoices = nodeNames.slice();
 
-  groups.push({
-    name: G.manual,
-    type: "select",
-    proxies: nodeChoices.concat(["DIRECT"])
-  });
   groups.push({
     name: G.auto,
     type: "url-test",
@@ -200,6 +194,7 @@ function main(config) {
     type: "fallback",
     proxies: nodeChoices.filter(function (name) { return !AUTO_EXCLUDE.test(name); }),
     url: TEST_URL,
+    interval: TEST_INTERVAL,
     interval: TEST_INTERVAL,
     timeout: TEST_TIMEOUT,
     "max-failed-times": 3,
@@ -235,7 +230,7 @@ function main(config) {
   // Unclassified nodes are deliberately not given extra groups; they remain
   // available through the global manual selector.
   var regionChoices = availableRegions.map(function (r) { return r.name; });
-  var serviceChoices = [G.auto, G.fallback, G.manual].concat(regionChoices, ["DIRECT"]);
+  var serviceChoices = [G.auto, G.fallback].concat(regionChoices, ["DIRECT"]);
 
   groups.push({ name:G.main, type:"select", proxies:serviceChoices });
   [G.ai,G.google,G.youtube,G.telegram,G.github,G.media,G.social,G.games].forEach(function (name) {
