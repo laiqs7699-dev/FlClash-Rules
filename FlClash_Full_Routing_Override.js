@@ -9,8 +9,9 @@ function main(config) {
 
   // ===== User-adjustable safety switches =====
   var HARDEN_IPV6 = true;
-  var ENABLE_FAKE_IP_BY_DEFAULT = true;
-  var ENABLE_DNS_HARDENING = true;
+  // Preserve subscription DNS settings by default; enable only for explicit DNS management.
+  var ENABLE_FAKE_IP_BY_DEFAULT = false;
+  var ENABLE_DNS_HARDENING = false;
 
   // This variant is designed for ordinary inline proxies, not proxy-providers.
   var proxies = Array.isArray(config.proxies) ? config.proxies : [];
@@ -195,7 +196,6 @@ function main(config) {
     proxies: nodeChoices.filter(function (name) { return !AUTO_EXCLUDE.test(name); }),
     url: TEST_URL,
     interval: TEST_INTERVAL,
-    interval: TEST_INTERVAL,
     timeout: TEST_TIMEOUT,
     "max-failed-times": 3,
     "expected-status": "204",
@@ -227,8 +227,7 @@ function main(config) {
     });
   });
 
-  // Unclassified nodes are deliberately not given extra groups; they remain
-  // available through the global manual selector.
+  // Unclassified nodes are not given extra region groups; global auto/fallback still cover them.
   var regionChoices = availableRegions.map(function (r) { return r.name; });
   var serviceChoices = [G.auto, G.fallback].concat(regionChoices, ["DIRECT"]);
 
@@ -239,22 +238,28 @@ function main(config) {
 
   config["proxy-groups"] = groups;
 
+  // Respect Mihomo's memory-conservative GeoData loader unless explicitly overridden.
+  if (config["geodata-loader"] === undefined) config["geodata-loader"] = "memconservative";
+
   // ===== Mainland / private / service routing rules =====
-  // CN domain rule provider is sourced from MetaCubeX/meta-rules-dat.
-  // A unique provider key avoids collisions with an existing subscription provider.
-  var ruleProviders = config["rule-providers"] && typeof config["rule-providers"] === "object"
-    ? config["rule-providers"] : {};
-  if (!ruleProviders["flclash-cn"]) {
-    ruleProviders["flclash-cn"] = {
-      type: "http",
-      behavior: "domain",
-      format: "mrs",
-      url: "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs",
-      path: "./rule_providers/flclash-cn.mrs",
-      interval: 86400
-    };
+  // Remove only the legacy provider created by this script; preserve unrelated providers.
+  var ruleProviders = config["rule-providers"] && typeof config["rule-providers"] === "object" ? config["rule-providers"] : null;
+  if (ruleProviders && ruleProviders["flclash-cn"] &&
+      ruleProviders["flclash-cn"].url === "https://raw.githubusercontent.com/MetaCubeX/meta-rules-dat/meta/geo/geosite/cn.mrs" &&
+      ruleProviders["flclash-cn"].path === "./rule_providers/flclash-cn.mrs") {
+    delete ruleProviders["flclash-cn"];
+    if (Object.keys(ruleProviders).length === 0) delete config["rule-providers"];
   }
-  config["rule-providers"] = ruleProviders;
+
+  // Remove the legacy DNS policy only when it matches the exact values injected by v0.5.0.
+  if (config.dns && config.dns["nameserver-policy"]) {
+    var legacyPolicy = config.dns["nameserver-policy"]["rule-set:flclash-cn"];
+    if (Array.isArray(legacyPolicy) && legacyPolicy.length === 2 &&
+        legacyPolicy[0] === "https://doh.pub/dns-query" &&
+        legacyPolicy[1] === "https://dns.alidns.com/dns-query") {
+      delete config.dns["nameserver-policy"]["rule-set:flclash-cn"];
+    }
+  }
 
   var customRules = [
     // Reject ad/tracker domains first.
@@ -271,8 +276,7 @@ function main(config) {
     "IP-CIDR6,fc00::/7,DIRECT,no-resolve",
     "IP-CIDR6,fe80::/10,DIRECT,no-resolve",
 
-    // China direct: curated domain set first, then geosite and geoip fallback.
-    "RULE-SET,flclash-cn,DIRECT",
+    // China direct: use core geosite once; avoid a duplicate external CN MRS provider.
     "GEOSITE,cn,DIRECT",
     "GEOIP,CN,DIRECT",
 
@@ -376,8 +380,8 @@ function main(config) {
 
     var policy = dns["nameserver-policy"] && typeof dns["nameserver-policy"] === "object"
       ? dns["nameserver-policy"] : {};
-    if (policy["rule-set:flclash-cn"] === undefined) {
-      policy["rule-set:flclash-cn"] = [
+    if (policy["geosite:cn"] === undefined) {
+      policy["geosite:cn"] = [
         "https://doh.pub/dns-query",
         "https://dns.alidns.com/dns-query"
       ];
@@ -405,9 +409,9 @@ function main(config) {
   // does not carry IPv6. Set HARDEN_IPV6=false above if your IPv6 route is fully proxied.
   if (HARDEN_IPV6) config.ipv6 = false;
 
-  // Add DNS hijacking only when the profile already declares an enabled TUN inbound.
+  // Add DNS hijacking only when DNS hardening is enabled and an enabled TUN inbound exists.
   // FlClash's own TUN switch remains controlled by the app.
-  if (config.tun && typeof config.tun === "object" && config.tun.enable !== false) {
+  if (ENABLE_DNS_HARDENING && config.tun && typeof config.tun === "object" && config.tun.enable !== false) {
     var tun = config.tun;
     var hijack = Array.isArray(tun["dns-hijack"]) ? tun["dns-hijack"] : [];
     ["any:53", "tcp://any:53"].forEach(function (entry) {
