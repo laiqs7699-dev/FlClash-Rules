@@ -62,6 +62,32 @@ function main(config) {
   var availableRegions = [];
   var unclassifiedNodes = [];
 
+  // Recognize country flags for any ISO-3166-1 alpha-2 region. Known codes get
+  // readable names; less common codes remain identifiable by their two-letter code.
+  var flagNames = {
+    HK:"香港", TW:"台湾", JP:"日本", SG:"新加坡", US:"美国", KR:"韩国", GB:"英国",
+    DE:"德国", FR:"法国", CA:"加拿大", NL:"荷兰", AU:"澳大利亚", IN:"印度",
+    AE:"阿联酋", TR:"土耳其", TH:"泰国", VN:"越南", MY:"马来西亚", ID:"印度尼西亚",
+    PH:"菲律宾", KH:"柬埔寨", LA:"老挝", MM:"缅甸", BD:"孟加拉", PK:"巴基斯坦",
+    LK:"斯里兰卡", NP:"尼泊尔", RU:"俄罗斯", UA:"乌克兰", PL:"波兰", IT:"意大利",
+    ES:"西班牙", PT:"葡萄牙", CH:"瑞士", AT:"奥地利", BE:"比利时", SE:"瑞典",
+    NO:"挪威", FI:"芬兰", DK:"丹麦", IE:"爱尔兰", IS:"冰岛", CZ:"捷克",
+    RO:"罗马尼亚", BG:"保加利亚", GR:"希腊", HU:"匈牙利", RS:"塞尔维亚",
+    HR:"克罗地亚", SK:"斯洛伐克", SI:"斯洛文尼亚", LT:"立陶宛", LV:"拉脱维亚",
+    EE:"爱沙尼亚", LU:"卢森堡", MT:"马耳他", CY:"塞浦路斯", MX:"墨西哥",
+    BR:"巴西", AR:"阿根廷", CL:"智利", CO:"哥伦比亚", PE:"秘鲁", ZA:"南非",
+    EG:"埃及", NG:"尼日利亚", KE:"肯尼亚", MA:"摩洛哥", IL:"以色列",
+    SA:"沙特阿拉伯", QA:"卡塔尔", BH:"巴林", KW:"科威特", OM:"阿曼",
+    NZ:"新西兰", FJ:"斐济", MO:"澳门"
+  };
+  function getFlagCode(value) {
+    var match = value.match(/[\u{1F1E6}-\u{1F1FF}]{2}/u);
+    if (!match) return null;
+    var points = Array.from(match[0]).map(function (ch) { return ch.codePointAt(0) - 127397; });
+    if (points.length !== 2 || points.some(function (n) { return n < 65 || n > 90; })) return null;
+    return String.fromCharCode(points[0], points[1]);
+  }
+
   regions.forEach(function (region) {
     region.nodes = nodeNames.filter(function (name) {
       return region.detect.test(name) && !AUTO_EXCLUDE.test(name);
@@ -69,18 +95,38 @@ function main(config) {
     if (region.nodes.length > 0) availableRegions.push(region);
   });
 
+  // If a node carries a country/region flag not covered by the named aliases above,
+  // create that region on demand instead of placing it in an "Other" group.
+  var dynamicByCode = {};
   nodeNames.forEach(function (name) {
     var matched = regions.some(function (region) { return region.detect.test(name); });
-    if (!matched) unclassifiedNodes.push(name);
+    if (matched) return;
+    var code = getFlagCode(name);
+    if (!code) {
+      unclassifiedNodes.push(name);
+      return;
+    }
+    if (!dynamicByCode[code]) {
+      dynamicByCode[code] = {
+        key: "flag-" + code,
+        name: "🌐 " + (flagNames[code] || code),
+        nodes: []
+      };
+      availableRegions.push(dynamicByCode[code]);
+    }
+    if (!AUTO_EXCLUDE.test(name)) dynamicByCode[code].nodes.push(name);
   });
 
-  var G_OTHER_AUTO = "🌍 其他地区 · 自动测速";
-  var G_OTHER_SELECT = "🌍 其他地区 · 地区选择";
+  // Remove empty dynamic groups and retain all unmatched nodes in the global manual list.
+  availableRegions = availableRegions.filter(function (region) { return region.nodes.length > 0; });
   var managedNames = Object.keys(G).map(function (k) { return G[k]; });
   regions.forEach(function (r) {
     managedNames.push(r.name + " · 自动测速", r.name + " · 地区选择");
   });
-  managedNames.push(G_OTHER_AUTO, G_OTHER_SELECT);
+  Object.keys(flagNames).forEach(function (code) {
+    managedNames.push("🌐 " + flagNames[code], "🌐 " + flagNames[code] + " · 自动测速");
+  });
+  managedNames.push("🌐 " + "自动测速", "🌍 其他地区 · 自动测速", "🌍 其他地区 · 地区选择");
 
   // Remove only groups managed by this script; preserve unrelated subscription groups.
   var oldGroups = Array.isArray(config["proxy-groups"]) ? config["proxy-groups"] : [];
@@ -107,7 +153,8 @@ function main(config) {
     tolerance: 80,
     timeout: TEST_TIMEOUT,
     "expected-status": "204",
-    lazy: true
+    lazy: true,
+    hidden: true
   });
   groups.push({
     name: G.fallback,
@@ -121,10 +168,10 @@ function main(config) {
     lazy: true
   });
 
-  // Create region groups only when at least one actual node matches that region.
+  // One visible select group per detected region. Its first choice is a hidden
+  // url-test group; individual nodes remain directly selectable in the same group.
   availableRegions.forEach(function (region) {
     var autoName = region.name + " · 自动测速";
-    var selectName = region.name + " · 地区选择";
     var usableNodes = region.nodes.filter(function (name) { return !AUTO_EXCLUDE.test(name); });
     if (usableNodes.length === 0) return;
     groups.push({
@@ -136,38 +183,19 @@ function main(config) {
       tolerance: 80,
       timeout: TEST_TIMEOUT,
       "expected-status": "204",
-      lazy: true
+      lazy: true,
+      hidden: true
     });
     groups.push({
-      name: selectName,
+      name: region.name,
       type: "select",
       proxies: [autoName].concat(usableNodes)
     });
   });
 
-  // Nodes without a recognized country/city label remain accessible here.
-  var otherUsable = unclassifiedNodes.filter(function (name) { return !AUTO_EXCLUDE.test(name); });
-  if (otherUsable.length > 0) {
-    groups.push({
-      name: G_OTHER_AUTO,
-      type: "url-test",
-      proxies: otherUsable,
-      url: TEST_URL,
-      interval: TEST_INTERVAL,
-      tolerance: 80,
-      timeout: TEST_TIMEOUT,
-      "expected-status": "204",
-      lazy: true
-    });
-    groups.push({
-      name: G_OTHER_SELECT,
-      type: "select",
-      proxies: [G_OTHER_AUTO].concat(otherUsable)
-    });
-  }
-
-  var regionChoices = availableRegions.map(function (r) { return r.name + " · 地区选择"; });
-  if (otherUsable.length > 0) regionChoices.push(G_OTHER_SELECT);
+  // Unclassified nodes are deliberately not given extra groups; they remain
+  // available through the global manual selector.
+  var regionChoices = availableRegions.map(function (r) { return r.name; });
   var serviceChoices = [G.auto, G.fallback, G.manual].concat(regionChoices, ["DIRECT"]);
 
   groups.push({ name:G.main, type:"select", proxies:serviceChoices });
@@ -273,15 +301,16 @@ function main(config) {
   var oldRules = Array.isArray(config.rules) ? config.rules : [];
   var seenRules = {};
   var mergedRules = [];
-  customRules.forEach(function (rule) {
+  // Preserve the subscription's explicit rules and their priority. Add our
+  // service rules after them, then install one controlled final fallback.
+  oldRules.forEach(function (rule) {
+    if (typeof rule === "string" && /^(MATCH|FINAL),/i.test(rule)) return;
     if (!seenRules[rule]) {
       seenRules[rule] = true;
       mergedRules.push(rule);
     }
   });
-  oldRules.forEach(function (rule) {
-    // Replace previous catch-all rules so the final fallback is controlled by this script.
-    if (typeof rule === "string" && /^(MATCH|FINAL),/i.test(rule)) return;
+  customRules.forEach(function (rule) {
     if (!seenRules[rule]) {
       seenRules[rule] = true;
       mergedRules.push(rule);
