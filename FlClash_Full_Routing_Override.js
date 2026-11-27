@@ -1,6 +1,6 @@
 // FlClash-Rules · Advanced Override
-// Tested by static review against current Mihomo config fields; device-level runtime validation is still required.
-// Keep your subscription nodes and proxy-providers. No subscription URL or credentials are collected.
+// Dynamic region groups for ordinary inline proxies (config.proxies).
+// Static review only; validate the generated profile in FlClash before applying.
 
 function main(config) {
   if (!config || typeof config !== "object" || Array.isArray(config)) {
@@ -8,20 +8,23 @@ function main(config) {
   }
 
   // ===== User-adjustable safety switches =====
-  var HARDEN_IPV6 = true;          // false to preserve IPv6; true reduces IPv6 route/DNS leak risk.
+  var HARDEN_IPV6 = true;
   var ENABLE_FAKE_IP_BY_DEFAULT = true;
   var ENABLE_DNS_HARDENING = true;
 
-  // ===== Detect current subscription nodes/providers =====
+  // This variant is designed for ordinary inline proxies, not proxy-providers.
   var proxies = Array.isArray(config.proxies) ? config.proxies : [];
-  var providers = config["proxy-providers"] && typeof config["proxy-providers"] === "object"
-    ? config["proxy-providers"] : {};
-  var hasOutbound = proxies.length > 0 || Object.keys(providers).length > 0;
-  if (!hasOutbound) {
-    throw new Error("FlClash-Rules: no proxies or proxy-providers found; check the selected profile.");
+  if (proxies.length === 0) {
+    throw new Error("FlClash-Rules: no inline proxies found. This script expects a non-empty 'proxies' list.");
   }
 
-  // ===== Strategy group names =====
+  var nodeNames = proxies
+    .filter(function (p) { return p && typeof p.name === "string" && p.name.length > 0; })
+    .map(function (p) { return p.name; });
+  if (nodeNames.length === 0) {
+    throw new Error("FlClash-Rules: the proxies list contains no named nodes.");
+  }
+
   var G = {
     main: "🚀 节点总选择",
     manual: "🖐️ 手动选择",
@@ -37,34 +40,49 @@ function main(config) {
     games: "🎮 国际游戏平台"
   };
 
-  // Node names are not standardized. These expressions cover common Chinese/English labels and flags.
+  // Match common Chinese/English region labels, city names and flag emoji.
+  // Keep country abbreviations bounded to reduce false positives in arbitrary node names.
   var regions = [
-    { key: "hk", name: "🇭🇰 香港", filter: "(?i)(香港|港|HK|HKG|Hong[ ._-]?Kong|🇭🇰)" },
-    { key: "tw", name: "🇹🇼 台湾", filter: "(?i)(台湾|台灣|台北|新北|TW|TWN|Taiwan|Taipei|🇹🇼)" },
-    { key: "jp", name: "🇯🇵 日本", filter: "(?i)(日本|东京|東京|大阪|JP|JPN|Japan|Tokyo|Osaka|🇯🇵)" },
-    { key: "sg", name: "🇸🇬 新加坡", filter: "(?i)(新加坡|狮城|獅城|SG|SGP|Singapore|🇸🇬)" },
-    { key: "us", name: "🇺🇸 美国", filter: "(?i)(美国|美國|洛杉矶|洛杉磯|圣何塞|聖何塞|纽约|紐約|西雅图|西雅圖|US|USA|United States|Los Angeles|San Jose|New York|Seattle|🇺🇸)" },
-    { key: "kr", name: "🇰🇷 韩国", filter: "(?i)(韩国|韓國|首尔|首爾|KR|KOR|Korea|Seoul|🇰🇷)" },
-    { key: "uk", name: "🇬🇧 英国", filter: "(?i)(英国|英國|伦敦|倫敦|UK|GBR|United Kingdom|London|🇬🇧)" },
-    { key: "de", name: "🇩🇪 德国", filter: "(?i)(德国|德國|法兰克福|法蘭克福|DE|DEU|Germany|Frankfurt|🇩🇪)" },
-    { key: "fr", name: "🇫🇷 法国", filter: "(?i)(法国|法國|巴黎|FR|FRA|France|Paris|🇫🇷)" },
-    { key: "ca", name: "🇨🇦 加拿大", filter: "(?i)(加拿大|多伦多|多倫多|温哥华|溫哥華|CA|CAN|Canada|Toronto|Vancouver|🇨🇦)" },
-    { key: "nl", name: "🇳🇱 荷兰", filter: "(?i)(荷兰|荷蘭|阿姆斯特丹|NL|NLD|Netherlands|Amsterdam|🇳🇱)" },
-    { key: "au", name: "🇦🇺 澳大利亚", filter: "(?i)(澳大利亚|澳洲|悉尼|墨尔本|墨爾本|AU|AUS|Australia|Sydney|Melbourne|🇦🇺)" },
-    { key: "in", name: "🇮🇳 印度", filter: "(?i)(印度|孟买|孟買|IN|IND|India|Mumbai|🇮🇳)" }
+    { key:"hk", name:"🇭🇰 香港", detect:/(香港|港|\bHK\b|\bHKG\b|Hong[ ._-]?Kong|🇭🇰)/i },
+    { key:"tw", name:"🇹🇼 台湾", detect:/(台湾|台灣|台北|新北|\bTW\b|\bTWN\b|Taiwan|Taipei|🇹🇼)/i },
+    { key:"jp", name:"🇯🇵 日本", detect:/(日本|东京|東京|大阪|\bJP\b|\bJPN\b|Japan|Tokyo|Osaka|🇯🇵)/i },
+    { key:"sg", name:"🇸🇬 新加坡", detect:/(新加坡|狮城|獅城|\bSG\b|\bSGP\b|Singapore|🇸🇬)/i },
+    { key:"us", name:"🇺🇸 美国", detect:/(美国|美國|洛杉矶|洛杉磯|圣何塞|聖何塞|纽约|紐約|西雅图|西雅圖|\bUS\b|\bUSA\b|United States|Los Angeles|San Jose|New York|Seattle|🇺🇸)/i },
+    { key:"kr", name:"🇰🇷 韩国", detect:/(韩国|韓國|首尔|首爾|\bKR\b|\bKOR\b|Korea|Seoul|🇰🇷)/i },
+    { key:"uk", name:"🇬🇧 英国", detect:/(英国|英國|伦敦|倫敦|\bUK\b|\bGBR\b|United Kingdom|London|🇬🇧)/i },
+    { key:"de", name:"🇩🇪 德国", detect:/(德国|德國|法兰克福|法蘭克福|\bDE\b|\bDEU\b|Germany|Frankfurt|🇩🇪)/i },
+    { key:"fr", name:"🇫🇷 法国", detect:/(法国|法國|巴黎|\bFR\b|\bFRA\b|France|Paris|🇫🇷)/i },
+    { key:"ca", name:"🇨🇦 加拿大", detect:/(加拿大|多伦多|多倫多|温哥华|溫哥華|\bCA\b|\bCAN\b|Canada|Toronto|Vancouver|🇨🇦)/i },
+    { key:"nl", name:"🇳🇱 荷兰", detect:/(荷兰|荷蘭|阿姆斯特丹|\bNL\b|\bNLD\b|Netherlands|Amsterdam|🇳🇱)/i },
+    { key:"au", name:"🇦🇺 澳大利亚", detect:/(澳大利亚|澳洲|悉尼|墨尔本|墨爾本|\bAU\b|\bAUS\b|Australia|Sydney|Melbourne|🇦🇺)/i },
+    { key:"in", name:"🇮🇳 印度", detect:/(印度|孟买|孟買|\bIN\b|\bIND\b|India|Mumbai|🇮🇳)/i }
   ];
 
-  var regionFilterParts = regions.map(function (r) { return r.filter; });
-  var otherExclude = regionFilterParts.join("|");
-  var regionGroupNames = regions.map(function (r) { return r.name + " · 地区选择"; });
+  var AUTO_EXCLUDE = /(过期|到期|剩余流量|流量用尽|官网|客服|公告|倍率说明|重置时间|维护中)/i;
+  var availableRegions = [];
+  var unclassifiedNodes = [];
 
-  var managedNames = Object.keys(G).map(function (k) { return G[k]; });
-  regions.forEach(function (r) {
-    managedNames.push(r.name + " · 自动测速");
-    managedNames.push(r.name + " · 地区选择");
+  regions.forEach(function (region) {
+    region.nodes = nodeNames.filter(function (name) {
+      return region.detect.test(name) && !AUTO_EXCLUDE.test(name);
+    });
+    if (region.nodes.length > 0) availableRegions.push(region);
   });
 
-  // Remove only groups owned by this script, so reapplying the script is idempotent.
+  nodeNames.forEach(function (name) {
+    var matched = regions.some(function (region) { return region.detect.test(name); });
+    if (!matched) unclassifiedNodes.push(name);
+  });
+
+  var G_OTHER_AUTO = "🌍 其他地区 · 自动测速";
+  var G_OTHER_SELECT = "🌍 其他地区 · 地区选择";
+  var managedNames = Object.keys(G).map(function (k) { return G[k]; });
+  regions.forEach(function (r) {
+    managedNames.push(r.name + " · 自动测速", r.name + " · 地区选择");
+  });
+  managedNames.push(G_OTHER_AUTO, G_OTHER_SELECT);
+
+  // Remove only groups managed by this script; preserve unrelated subscription groups.
   var oldGroups = Array.isArray(config["proxy-groups"]) ? config["proxy-groups"] : [];
   var groups = oldGroups.filter(function (group) {
     return !group || managedNames.indexOf(group.name) < 0;
@@ -73,116 +91,88 @@ function main(config) {
   var TEST_URL = "https://www.gstatic.com/generate_204";
   var TEST_INTERVAL = 600;
   var TEST_TIMEOUT = 5000;
-  var AUTO_EXCLUDE = "(?i)(过期|到期|剩余流量|流量用尽|官网|客服|公告|倍率说明|重置时间|维护中)";
+  var nodeChoices = nodeNames.slice();
 
-  // One global manual selector: exposes all nodes from inline proxies and proxy-providers.
   groups.push({
     name: G.manual,
     type: "select",
-    "include-all": true,
-    proxies: ["DIRECT"],
-    "empty-fallback": "DIRECT"
+    proxies: nodeChoices.concat(["DIRECT"])
   });
-
-  // Global automatic selection and failover.
   groups.push({
     name: G.auto,
     type: "url-test",
-    "include-all": true,
-    "exclude-filter": AUTO_EXCLUDE,
+    proxies: nodeChoices.filter(function (name) { return !AUTO_EXCLUDE.test(name); }),
     url: TEST_URL,
     interval: TEST_INTERVAL,
     tolerance: 80,
     timeout: TEST_TIMEOUT,
     "expected-status": "204",
-    lazy: true,
-    "empty-fallback": "DIRECT"
+    lazy: true
   });
   groups.push({
     name: G.fallback,
     type: "fallback",
-    "include-all": true,
-    "exclude-filter": AUTO_EXCLUDE,
+    proxies: nodeChoices.filter(function (name) { return !AUTO_EXCLUDE.test(name); }),
     url: TEST_URL,
     interval: TEST_INTERVAL,
     timeout: TEST_TIMEOUT,
     "max-failed-times": 3,
     "expected-status": "204",
-    lazy: true,
-    "empty-fallback": "DIRECT"
+    lazy: true
   });
 
-  // Each regional selector offers that region's auto-test group plus individual matching nodes.
-  regions.forEach(function (region) {
+  // Create region groups only when at least one actual node matches that region.
+  availableRegions.forEach(function (region) {
     var autoName = region.name + " · 自动测速";
     var selectName = region.name + " · 地区选择";
+    var usableNodes = region.nodes.filter(function (name) { return !AUTO_EXCLUDE.test(name); });
+    if (usableNodes.length === 0) return;
     groups.push({
       name: autoName,
       type: "url-test",
-      "include-all": true,
-      filter: region.filter,
-      "exclude-filter": AUTO_EXCLUDE,
+      proxies: usableNodes,
       url: TEST_URL,
       interval: TEST_INTERVAL,
       tolerance: 80,
       timeout: TEST_TIMEOUT,
       "expected-status": "204",
-      lazy: true,
-      "empty-fallback": "DIRECT"
+      lazy: true
     });
     groups.push({
       name: selectName,
       type: "select",
-      "include-all": true,
-      filter: region.filter,
-      proxies: [autoName],
-      "empty-fallback": "DIRECT"
+      proxies: [autoName].concat(usableNodes)
     });
   });
 
-  // Other regions catches nodes that did not match the named region expressions.
-  groups.push({
-    name: "🌍 其他地区 · 自动测速",
-    type: "url-test",
-    "include-all": true,
-    "exclude-filter": otherExclude + "|" + AUTO_EXCLUDE,
-    url: TEST_URL,
-    interval: TEST_INTERVAL,
-    tolerance: 80,
-    timeout: TEST_TIMEOUT,
-    "expected-status": "204",
-    lazy: true,
-    "empty-fallback": "DIRECT"
-  });
-  groups.push({
-    name: "🌍 其他地区 · 地区选择",
-    type: "select",
-    "include-all": true,
-    "exclude-filter": otherExclude,
-    proxies: ["🌍 其他地区 · 自动测速"],
-    "empty-fallback": "DIRECT"
-  });
-
-  var serviceChoices = [G.auto, G.fallback, G.manual].concat(regionGroupNames).concat([
-    "🌍 其他地区 · 地区选择",
-    "DIRECT"
-  ]);
-
-  // Main default selector lets the user switch between auto, failover, all-node manual and regions.
-  groups.push({
-    name: G.main,
-    type: "select",
-    proxies: serviceChoices
-  });
-
-  [
-    G.ai, G.google, G.youtube, G.telegram, G.github, G.media, G.social, G.games
-  ].forEach(function (name) {
+  // Nodes without a recognized country/city label remain accessible here.
+  var otherUsable = unclassifiedNodes.filter(function (name) { return !AUTO_EXCLUDE.test(name); });
+  if (otherUsable.length > 0) {
     groups.push({
-      name: name,
-      type: "select",
-      proxies: serviceChoices
+      name: G_OTHER_AUTO,
+      type: "url-test",
+      proxies: otherUsable,
+      url: TEST_URL,
+      interval: TEST_INTERVAL,
+      tolerance: 80,
+      timeout: TEST_TIMEOUT,
+      "expected-status": "204",
+      lazy: true
     });
+    groups.push({
+      name: G_OTHER_SELECT,
+      type: "select",
+      proxies: [G_OTHER_AUTO].concat(otherUsable)
+    });
+  }
+
+  var regionChoices = availableRegions.map(function (r) { return r.name + " · 地区选择"; });
+  if (otherUsable.length > 0) regionChoices.push(G_OTHER_SELECT);
+  var serviceChoices = [G.auto, G.fallback, G.manual].concat(regionChoices, ["DIRECT"]);
+
+  groups.push({ name:G.main, type:"select", proxies:serviceChoices });
+  [G.ai,G.google,G.youtube,G.telegram,G.github,G.media,G.social,G.games].forEach(function (name) {
+    groups.push({ name:name, type:"select", proxies:serviceChoices });
   });
 
   config["proxy-groups"] = groups;
