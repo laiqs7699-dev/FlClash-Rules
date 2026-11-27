@@ -1,5 +1,14 @@
 # 更新日志
 
+## 0.6.0 - 2026-11-28
+
+- 移除脚本额外加载的中国域名 cn.mrs 规则提供者，国内域名统一使用内核 GEOSITE,cn 与 GEOIP,CN，减少重复规则数据。
+- 默认关闭脚本 DNS 加固注入，保留订阅原有 DNS/Fake-IP 设置；需要时可手动开启 ENABLE_DNS_HARDENING。
+- 清理旧版本脚本创建的 flclash-cn MRS 提供者及其对应 DNS policy（仅在配置值与脚本原注入值完全一致时清理）。
+- 未显式设置 geodata-loader 时补充 memconservative；尊重订阅已有的显式设置。
+- 修复 fallback 组 interval 字段重复问题；保留动态地区策略组和 lazy 自动测速。
+
+
 ## 0.5.0 - 2026-11-28
 
 - 移除全局「手动选择」策略组；具体节点仍可在对应地区组内直接指定。
