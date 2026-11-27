@@ -99,7 +99,13 @@ function main(config) {
     "DOMAIN-SUFFIX,poe.com," + groupNames.ai,
     "DOMAIN-SUFFIX,character.ai," + groupNames.ai,
     "DOMAIN-SUFFIX,cursor.com," + groupNames.ai,
-    "DOMAIN-SUFFIX, Windsurf.com," + groupNames.ai,
+    "DOMAIN-SUFFIX,windsurf.com," + groupNames.ai,
+    "DOMAIN-SUFFIX,x.ai," + groupNames.ai,
+    "DOMAIN-SUFFIX,grok.com," + groupNames.ai,
+    "DOMAIN-SUFFIX,mistral.ai," + groupNames.ai,
+    "DOMAIN-SUFFIX,groq.com," + groupNames.ai,
+    "DOMAIN-SUFFIX,cohere.com," + groupNames.ai,
+    "DOMAIN-SUFFIX,windsurf.com," + groupNames.ai,
 
     // Major services.
     "GEOSITE,google," + groupNames.google,
@@ -116,7 +122,6 @@ function main(config) {
     // China direct, then other non-China traffic via proxy.
     "GEOSITE,cn,DIRECT",
     "GEOIP,CN,DIRECT,no-resolve",
-    "GEOSITE,geolocation-!cn," + groupNames.select
   ];
 
   var existing = Array.isArray(config.rules) ? config.rules : [];
@@ -129,11 +134,14 @@ function main(config) {
     }
   }
   for (var k = 0; k < existing.length; k++) {
+    // Replace any subscription catch-all so unmatched overseas traffic uses this script's proxy selector.
+    if (typeof existing[k] === "string" && existing[k].indexOf("MATCH,") === 0) continue;
     if (!seen[existing[k]]) {
       seen[existing[k]] = true;
       merged.push(existing[k]);
     }
   }
+  merged.push("MATCH," + groupNames.select);
   config.rules = merged;
 
   // DNS: preserve existing user values and only fill missing fields.
