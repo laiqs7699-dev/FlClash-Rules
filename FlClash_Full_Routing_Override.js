@@ -79,37 +79,37 @@ function main(config) {
   groups.push({
     name: G.manual,
     type: "select",
-    include-all: true,
+    "include-all": true,
     proxies: ["DIRECT"],
-    empty-fallback: "DIRECT"
+    "empty-fallback": "DIRECT"
   });
 
   // Global automatic selection and failover.
   groups.push({
     name: G.auto,
     type: "url-test",
-    include-all: true,
-    exclude-filter: AUTO_EXCLUDE,
+    "include-all": true,
+    "exclude-filter": AUTO_EXCLUDE,
     url: TEST_URL,
     interval: TEST_INTERVAL,
     tolerance: 80,
     timeout: TEST_TIMEOUT,
-    expected-status: "204",
+    "expected-status": "204",
     lazy: true,
-    empty-fallback: "DIRECT"
+    "empty-fallback": "DIRECT"
   });
   groups.push({
     name: G.fallback,
     type: "fallback",
-    include-all: true,
-    exclude-filter: AUTO_EXCLUDE,
+    "include-all": true,
+    "exclude-filter": AUTO_EXCLUDE,
     url: TEST_URL,
     interval: TEST_INTERVAL,
     timeout: TEST_TIMEOUT,
-    max-failed-times: 3,
-    expected-status: "204",
+    "max-failed-times": 3,
+    "expected-status": "204",
     lazy: true,
-    empty-fallback: "DIRECT"
+    "empty-fallback": "DIRECT"
   });
 
   // Each regional selector offers that region's auto-test group plus individual matching nodes.
@@ -119,24 +119,24 @@ function main(config) {
     groups.push({
       name: autoName,
       type: "url-test",
-      include-all: true,
+      "include-all": true,
       filter: region.filter,
-      exclude-filter: AUTO_EXCLUDE,
+      "exclude-filter": AUTO_EXCLUDE,
       url: TEST_URL,
       interval: TEST_INTERVAL,
       tolerance: 80,
       timeout: TEST_TIMEOUT,
-      expected-status: "204",
+      "expected-status": "204",
       lazy: true,
-      empty-fallback: "DIRECT"
+      "empty-fallback": "DIRECT"
     });
     groups.push({
       name: selectName,
       type: "select",
-      include-all: true,
+      "include-all": true,
       filter: region.filter,
       proxies: [autoName],
-      empty-fallback: "DIRECT"
+      "empty-fallback": "DIRECT"
     });
   });
 
@@ -144,23 +144,23 @@ function main(config) {
   groups.push({
     name: "🌍 其他地区 · 自动测速",
     type: "url-test",
-    include-all: true,
-    exclude-filter: otherExclude + "|" + AUTO_EXCLUDE,
+    "include-all": true,
+    "exclude-filter": otherExclude + "|" + AUTO_EXCLUDE,
     url: TEST_URL,
     interval: TEST_INTERVAL,
     tolerance: 80,
     timeout: TEST_TIMEOUT,
-    expected-status: "204",
+    "expected-status": "204",
     lazy: true,
-    empty-fallback: "DIRECT"
+    "empty-fallback": "DIRECT"
   });
   groups.push({
     name: "🌍 其他地区 · 地区选择",
     type: "select",
-    include-all: true,
-    exclude-filter: otherExclude,
+    "include-all": true,
+    "exclude-filter": otherExclude,
     proxies: ["🌍 其他地区 · 自动测速"],
-    empty-fallback: "DIRECT"
+    "empty-fallback": "DIRECT"
   });
 
   var serviceChoices = [G.auto, G.fallback, G.manual].concat(regionGroupNames).concat([
