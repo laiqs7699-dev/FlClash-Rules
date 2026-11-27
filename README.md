@@ -1,48 +1,76 @@
 # FlClash-Rules
 
-FlClash / Mihomo 的 JavaScript 订阅覆写脚本。保留原订阅节点和 Proxy Providers，增加服务策略组、路由规则与基础 DNS 默认项。
+面向 FlClash / Mihomo 的订阅覆写脚本。保留订阅节点和 Proxy Providers，自动创建地区策略组、服务策略组、国内直连规则和 DNS 加固配置。
 
-## 文件
+## 快速入口
 
-- [主脚本](./FlClash_Full_Routing_Override.js)
-- [更新日志](./CHANGELOG.md)
+- 主脚本：[FlClash_Full_Routing_Override.js](./FlClash_Full_Routing_Override.js)
+- DNS 防泄漏指南：[DNS_LEAK_CHECK.md](./DNS_LEAK_CHECK.md)
+- 更新日志：[CHANGELOG.md](./CHANGELOG.md)
 
-## 功能
-
-- 中国大陆域名与 IP 优先直连。
-- 局域网、私有网段直连。
-- 广告域名拦截（依赖当前 Mihomo geodata 中存在 `category-ads-all`）。
-- AI 服务：OpenAI / ChatGPT、Claude、Gemini、Perplexity、Hugging Face、Poe、Cursor 等显式域名规则。
-- Google、YouTube、Telegram、GitHub、Netflix、Spotify、Twitter/X、Facebook、Instagram、Discord 独立策略组。
-- 其他非中国大陆流量交给「🚀 节点选择」。
-- 从当前订阅动态读取节点和 Proxy Providers，不包含任何机场订阅地址或节点凭据。
-- DNS 只补齐缺失字段，尽量保留订阅中已有的 DNS 设置。
-
-## Raw 脚本地址
+Raw 地址：
 
 `https://raw.githubusercontent.com/laiqs7699-dev/FlClash-Rules/main/FlClash_Full_Routing_Override.js`
 
-## 使用方法
+## 功能表
 
-1. 在 FlClash 的脚本管理入口添加上述 Raw URL，或复制主脚本完整内容新建脚本。
-2. 在目标订阅的扩展 / 覆写设置中选择 **Script（脚本）** 模式，并关联刚添加的脚本。仅保存脚本并不代表已对订阅生效。
-3. 预览最终配置，确认策略组、规则和原订阅节点正常后再应用。
-4. 如使用脚本管理 DNS，请关闭 FlClash 中会覆盖脚本 DNS 的额外 DNS 覆写选项；不同版本菜单名称可能不同。
-5. 如启动失败或网络异常，取消该订阅的脚本关联即可回退到原订阅配置。
+| 模块 | 功能 | 说明 |
+|---|---|---|
+| 总策略 | 节点总选择 | 在全局自动、故障切换、手动选择、地区组之间切换 |
+| 手动节点 | 手动选择 | 汇总订阅内全部节点和 DIRECT，可逐个指定节点 |
+| 自动测速 | 全局自动测速 | 按延迟测试可用节点 |
+| 故障切换 | 故障自动切换 | 当前线路失败后切换到其他可用节点 |
+| 地区分组 | 香港、台湾、日本、新加坡、美国、韩国、英国、德国、法国、加拿大、荷兰、澳大利亚、印度、其他地区 | 每个地区组内可选择自动测速或具体节点 |
+| AI | OpenAI、ChatGPT、Claude、Gemini、Perplexity、Hugging Face、Poe、Cursor、Windsurf、Grok、Mistral 等 | 可单独选择手动节点、自动、故障切换或地区组 |
+| Google / YouTube | 独立策略组 | 可分别选择地区或节点 |
+| 通讯与开发 | Telegram、GitHub | 独立策略组 |
+| 媒体与社交 | Netflix、Spotify、Disney+、Prime Video、X、Facebook、Instagram、Discord、Reddit、WhatsApp、TikTok | 独立策略组 |
+| 游戏 | Steam、Epic、Xbox、PlayStation、Nintendo | 独立策略组 |
+| 国内流量 | 国内域名和 IP 直连 | MetaCubeX 中国域名规则集 + geosite / geoip 兜底 |
+| 广告 | 广告域名拦截 | 路由规则 REJECT + DNS rcode 拦截 |
+| DNS | Fake-IP、加密 DNS、国内域名 DNS 策略、代理节点专用 DNS、DNS 按规则出站 | 不能替代 TUN/系统 DNS 设置 |
+| IPv6 | 默认关闭核心 IPv6 | 防止代理不承载 IPv6 时从物理网络旁路；可在脚本中关闭此选项 |
 
-## 重要兼容性说明
+## 地区组如何工作
 
-- 入口为 `function main(config) { ...; return config; }`。
-- 这是 Override Script，不是可直接作为完整 YAML 订阅导入的文件。
-- 建议使用支持 JavaScript Override 的 FlClash 版本及兼容的 Mihomo 内核。
-- geosite 分类名称取决于 Mihomo geodata 数据源和版本；若某个 GEOSITE 规则报错，可先删除对应服务规则或更新 geodata。
-- 广告规则可能误拦截少量网站资源，也不能保证拦截所有 App 内广告。
-- 国内服务若使用海外 CDN / IP，可能需要针对性增加直连规则。
-- AI 服务域名会变化，脚本会持续维护；个别服务仍可能需要在对应策略组中手动选择可用节点。
-- DNS 解析器可用性受网络环境影响。若 DNS 异常，先关闭脚本 DNS 覆写或恢复订阅原 DNS，再检查核心日志。
-- 首次启用前请备份订阅配置，并通过预览检查，不建议直接在重要网络环境中盲目应用。
+每个地区提供一个「地区选择」策略组，组内第一个选项是该地区的自动测速组，后面是匹配该地区名称的具体节点。地区匹配依赖节点名称中的国家/地区中文名、英文名、常见城市名或旗帜 Emoji。机场使用自定义命名时，可能需要调整脚本顶部的地区正则表达式。
+
+AI、Google、YouTube 等服务组都可以选择：全局自动测速、故障自动切换、手动选择、各个地区组或 DIRECT。
+
+## DNS 防泄漏说明
+
+脚本设置 DNS 规则和加密解析器，但**单靠脚本不能保证绝对零泄漏**。请同时查看 [DNS_LEAK_CHECK.md](./DNS_LEAK_CHECK.md)：
+
+- FlClash 使用 TUN/VPN 模式接管系统流量；检查 DNS hijack / strict-route 是否生效。
+- Android 系统「私人 DNS」不要强制指定一个绕过代理的 DoT 服务；排查时建议暂时关闭后测试。
+- 浏览器 Secure DNS / 应用内 DoH 可能绕过系统 DNS 设置，需要关闭、设为跟随系统，或确保其连接也通过代理。
+- DNS 测试应在连接 VPN 后进行，并区分 DNS 解析器位置与真正的 ISP DNS 泄漏。
+- 如果你需要 IPv6，请先确认 IPv6 DNS 与 IPv6 流量均经过 TUN/代理，再将脚本中的 `HARDEN_IPV6` 改为 `false`。
+
+## 安装
+
+1. 备份当前订阅和覆写设置。
+2. 在 FlClash 的脚本管理入口添加 Raw 地址，或复制主脚本全文。
+3. 在目标订阅的覆写设置中选择 Script 模式并关联脚本。
+4. 确认 FlClash 处于 Rule 模式，并启用 TUN/VPN 接管。
+5. 预览最终配置，检查地区组、服务组和规则引用，再应用。
+6. 如果内核启动失败，取消该订阅的脚本关联即可回退。
+
+## 兼容性与限制
+
+- 使用 Mihomo / Meta 内核的 Proxy Group、Rule Provider、DNS 与 TUN 字段。
+- 地区分组依赖节点命名；脚本不能从节点 IP 精确反推真实地理位置。
+- 自动测速依赖节点名称筛选结果和测试地址可达性；某些机场限制测速或屏蔽测试站点时，自动组结果会不准确。
+- 中国域名规则集从 MetaCubeX/meta-rules-dat 下载，首次加载需要网络可访问 GitHub Raw。
+- 个别 geosite 标签依赖 Mihomo geodata 版本；如果启动日志提示未知标签，应删除对应标签规则或更新 geodata。
+- 广告拦截可能误伤少数网站资源，无法保证拦截所有 App 内广告。
+- 关闭 IPv6 可能影响 IPv6-only 网络；只有确认 IPv6 代理链路完整时才建议重新开启。
+- 规则组和 DNS 字段会在配置加载时注入；FlClash 的本地 DNS/TUN 设置可能覆盖订阅脚本，需检查最终运行配置。
 
 ## 参考
 
 - [FlClash](https://github.com/chen08209/FlClash)
-- [Mihomo 文档](https://wiki.metacubex.one/)
+- [Mihomo DNS 文档](https://wiki.metacubex.one/en/config/dns/)
+- [Mihomo Proxy Groups 文档](https://wiki.metacubex.one/en/config/proxy-groups/)
+- [Mihomo TUN 文档](https://wiki.metacubex.one/en/config/inbound/tun/)
+- [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)
