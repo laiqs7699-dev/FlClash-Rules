@@ -1,45 +1,48 @@
 # FlClash-Rules
 
-面向 FlClash / Mihomo 的 JavaScript 覆写脚本，目标是尽量不改动机场订阅原始节点，同时补充分流策略组、规则和 DNS 优化。
+FlClash / Mihomo 的 JavaScript 订阅覆写脚本。保留原订阅节点和 Proxy Providers，增加服务策略组、路由规则与基础 DNS 默认项。
 
 ## 文件
 
-- `FlClash_Full_Routing_Override.js`：主覆写脚本。
-- `CHANGELOG.md`：版本记录。
+- [主脚本](./FlClash_Full_Routing_Override.js)
+- [更新日志](./CHANGELOG.md)
 
-## 功能概览
+## 功能
 
-- 中国大陆域名（GEOSITE,CN）和中国大陆 IP（GEOIP,CN）优先直连。
-- 私有地址和局域网地址直连。
-- 广告域名规则拦截（依赖 Mihomo 内置 geosite 数据库）。
-- AI 服务、Google、YouTube、Telegram、GitHub、国际流媒体、海外社交分别设置策略组。
-- 其他非中国大陆流量进入「🚀 节点选择」。
-- 根据订阅中的节点或 proxy-providers 动态生成「♻️ 自动选择」和策略组，不写死机场节点名称。
-- DNS 尽量保留订阅原设置；在缺少相关字段时补充 Fake-IP、国内 DNS 和 nameserver-policy。
+- 中国大陆域名与 IP 优先直连。
+- 局域网、私有网段直连。
+- 广告域名拦截（依赖当前 Mihomo geodata 中存在 `category-ads-all`）。
+- AI 服务：OpenAI / ChatGPT、Claude、Gemini、Perplexity、Hugging Face、Poe、Cursor 等显式域名规则。
+- Google、YouTube、Telegram、GitHub、Netflix、Spotify、Twitter/X、Facebook、Instagram、Discord 独立策略组。
+- 其他非中国大陆流量交给「🚀 节点选择」。
+- 从当前订阅动态读取节点和 Proxy Providers，不包含任何机场订阅地址或节点凭据。
+- DNS 只补齐缺失字段，尽量保留订阅中已有的 DNS 设置。
 
-## 导入方式
-
-1. 在 FlClash 中打开「工具/设置」里的脚本管理入口（不同版本菜单名称可能略有差异）。
-2. 添加脚本，选择通过 URL 远程下载，或复制本仓库 JS 文件的完整内容。
-3. 回到对应订阅的「覆写/扩展」设置，将模式切换为「脚本」，并选中刚添加的脚本。
-4. 先使用预览功能检查生成的策略组和规则，再应用配置。
-5. 在代理组中选择「🚀 节点选择」或某个服务专属组。
-
-脚本原始链接：
+## Raw 脚本地址
 
 `https://raw.githubusercontent.com/laiqs7699-dev/FlClash-Rules/main/FlClash_Full_Routing_Override.js`
 
-## 重要说明
+## 使用方法
 
-- 本脚本是**订阅覆写脚本**，不是可直接作为完整订阅导入的 YAML 配置。
-- 需要使用支持 JavaScript 覆写脚本的 FlClash 版本和 Mihomo 核心。
-- 广告拦截依赖 Mihomo 当前使用的 geosite 数据库；域名规则无法覆盖所有应用内广告或 IP 广告。
-- DNS 字段会尽量保留订阅原值，但不同机场配置和 FlClash/Mihomo 版本可能存在差异。首次使用请先备份原配置并预览；若出现启动错误，关闭该覆写即可恢复原订阅。
-- 「中国大陆直连」依赖 geosite-cn / geoip-cn 数据准确性；个别国内服务使用海外 CDN 或海外 IP 时，仍可能需要自定义规则。
-- 规则集不包含任何节点、订阅地址、账号或密钥。
+1. 在 FlClash 的脚本管理入口添加上述 Raw URL，或复制主脚本完整内容新建脚本。
+2. 在目标订阅的扩展 / 覆写设置中选择 **Script（脚本）** 模式，并关联刚添加的脚本。仅保存脚本并不代表已对订阅生效。
+3. 预览最终配置，确认策略组、规则和原订阅节点正常后再应用。
+4. 如使用脚本管理 DNS，请关闭 FlClash 中会覆盖脚本 DNS 的额外 DNS 覆写选项；不同版本菜单名称可能不同。
+5. 如启动失败或网络异常，取消该订阅的脚本关联即可回退到原订阅配置。
 
-## 规则来源与参考
+## 重要兼容性说明
+
+- 入口为 `function main(config) { ...; return config; }`。
+- 这是 Override Script，不是可直接作为完整 YAML 订阅导入的文件。
+- 建议使用支持 JavaScript Override 的 FlClash 版本及兼容的 Mihomo 内核。
+- geosite 分类名称取决于 Mihomo geodata 数据源和版本；若某个 GEOSITE 规则报错，可先删除对应服务规则或更新 geodata。
+- 广告规则可能误拦截少量网站资源，也不能保证拦截所有 App 内广告。
+- 国内服务若使用海外 CDN / IP，可能需要针对性增加直连规则。
+- AI 服务域名会变化，脚本会持续维护；个别服务仍可能需要在对应策略组中手动选择可用节点。
+- DNS 解析器可用性受网络环境影响。若 DNS 异常，先关闭脚本 DNS 覆写或恢复订阅原 DNS，再检查核心日志。
+- 首次启用前请备份订阅配置，并通过预览检查，不建议直接在重要网络环境中盲目应用。
+
+## 参考
 
 - [FlClash](https://github.com/chen08209/FlClash)
 - [Mihomo 文档](https://wiki.metacubex.one/)
-- [MetaCubeX/meta-rules-dat](https://github.com/MetaCubeX/meta-rules-dat)
