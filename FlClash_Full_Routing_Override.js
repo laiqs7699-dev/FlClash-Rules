@@ -155,7 +155,7 @@ function main(config) {
   availableRegions = availableRegions.filter(function (region) { return region.nodes.length > 0; });
   var managedNames = Object.keys(G).map(function (k) { return G[k]; });
   regions.forEach(function (r) {
-    managedNames.push(r.name + " · 自动测速", r.name + " · 地区选择");
+    managedNames.push(r.name, r.name + " · 自动测速", r.name + " · 地区选择");
   });
   Object.keys(flagNames).forEach(function (code) {
     managedNames.push("🌐 " + flagNames[code], "🌐 " + flagNames[code] + " · 自动测速");
