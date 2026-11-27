@@ -105,7 +105,6 @@ function main(config) {
     "DOMAIN-SUFFIX,mistral.ai," + groupNames.ai,
     "DOMAIN-SUFFIX,groq.com," + groupNames.ai,
     "DOMAIN-SUFFIX,cohere.com," + groupNames.ai,
-    "DOMAIN-SUFFIX,windsurf.com," + groupNames.ai,
 
     // Major services.
     "GEOSITE,google," + groupNames.google,
