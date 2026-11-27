@@ -80,12 +80,40 @@ function main(config) {
     SA:"沙特阿拉伯", QA:"卡塔尔", BH:"巴林", KW:"科威特", OM:"阿曼",
     NZ:"新西兰", FJ:"斐济", MO:"澳门"
   };
+  var englishCountryNames = {
+    AE:"United Arab Emirates|UAE", TR:"Turkey|Türkiye", TH:"Thailand", VN:"Vietnam",
+    MY:"Malaysia", ID:"Indonesia", PH:"Philippines", KH:"Cambodia", LA:"Laos",
+    MM:"Myanmar|Burma", BD:"Bangladesh", PK:"Pakistan", LK:"Sri Lanka", NP:"Nepal",
+    RU:"Russia", UA:"Ukraine", PL:"Poland", IT:"Italy", ES:"Spain", PT:"Portugal",
+    CH:"Switzerland", AT:"Austria", BE:"Belgium", SE:"Sweden", NO:"Norway", FI:"Finland",
+    DK:"Denmark", IE:"Ireland", IS:"Iceland", CZ:"Czechia|Czech Republic", RO:"Romania",
+    BG:"Bulgaria", GR:"Greece", HU:"Hungary", RS:"Serbia", HR:"Croatia", SK:"Slovakia",
+    SI:"Slovenia", LT:"Lithuania", LV:"Latvia", EE:"Estonia", LU:"Luxembourg",
+    MT:"Malta", CY:"Cyprus", MX:"Mexico", BR:"Brazil", AR:"Argentina", CL:"Chile",
+    CO:"Colombia", PE:"Peru", ZA:"South Africa", EG:"Egypt", NG:"Nigeria", KE:"Kenya",
+    MA:"Morocco", IL:"Israel", SA:"Saudi Arabia", QA:"Qatar", BH:"Bahrain",
+    KW:"Kuwait", OM:"Oman", NZ:"New Zealand", FJ:"Fiji", MO:"Macao|Macau"
+  };
   function getFlagCode(value) {
     var match = value.match(/[\u{1F1E6}-\u{1F1FF}]{2}/u);
-    if (!match) return null;
-    var points = Array.from(match[0]).map(function (ch) { return ch.codePointAt(0) - 127397; });
-    if (points.length !== 2 || points.some(function (n) { return n < 65 || n > 90; })) return null;
-    return String.fromCharCode(points[0], points[1]);
+    if (match) {
+      var points = Array.from(match[0]).map(function (ch) { return ch.codePointAt(0) - 127397; });
+      if (points.length === 2 && !points.some(function (n) { return n < 65 || n > 90; })) {
+        return String.fromCharCode(points[0], points[1]);
+      }
+    }
+    var codes = Object.keys(flagNames);
+    for (var i = 0; i < codes.length; i++) {
+      var code = codes[i];
+      var label = flagNames[code];
+      var english = englishCountryNames[code];
+      var codePattern = new RegExp("(^|[^A-Za-z])" + code + "([^A-Za-z]|$)", "i");
+      if (value.indexOf(label) >= 0 || codePattern.test(value) ||
+          (english && new RegExp("(^|[^A-Za-z])(" + english + ")([^A-Za-z]|$)", "i").test(value))) {
+        return code;
+      }
+    }
+    return null;
   }
 
   regions.forEach(function (region) {
