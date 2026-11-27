@@ -117,7 +117,7 @@ function main(config) {
     }
     // Generic ISO-like two-letter prefix/suffix followed by a node number
     // covers less common regions without maintaining a fixed country whitelist.
-    var genericCode = value.match(/(?:^|[^A-Za-z])([A-Z]{2})(?=[-_ ]?\\d(?:[^A-Za-z]|$)|$)/);
+    var genericCode = value.match(/(?:^|[^A-Za-z])([A-Z]{2})(?=[-_ ]?\d(?:[^A-Za-z]|$)|$)/);
     if (genericCode) return genericCode[1];
     return null;
   }
