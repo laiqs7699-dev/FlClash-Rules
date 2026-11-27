@@ -26,9 +26,9 @@ Raw 地址：
 | 通讯与开发 | Telegram、GitHub | 独立策略组 |
 | 媒体与社交 | Netflix、Spotify、Disney+、Prime Video、X、Facebook、Instagram、Discord、Reddit、WhatsApp、TikTok | 独立策略组 |
 | 游戏 | Steam、Epic、Xbox、PlayStation、Nintendo | 独立策略组 |
-| 国内流量 | 国内域名和 IP 直连 | MetaCubeX 中国域名规则集 + geosite / geoip 兜底 |
+| 国内流量 | 国内域名和 IP 直连 | 使用内核 GEOSITE + GEOIP，不再额外加载重复的中国域名 MRS |
 | 广告 | 广告域名拦截 | 路由规则 REJECT + DNS rcode 拦截 |
-| DNS | Fake-IP、加密 DNS、国内域名 DNS 策略、代理节点专用 DNS、DNS 按规则出站 | 不能替代 TUN/系统 DNS 设置 |
+| DNS | 默认保留订阅原有 DNS 配置；可手动启用脚本 DNS 加固 | 默认不强制开启 Fake-IP、DoH 或 DNS 劫持，避免覆盖原配置 |
 | IPv6 | 默认关闭核心 IPv6 | 防止代理不承载 IPv6 时从物理网络旁路；可在脚本中关闭此选项 |
 
 ## 地区组如何工作
@@ -62,11 +62,11 @@ AI、Google、YouTube 等服务组都可以选择：隐藏的全局自动测速�
 - 使用 Mihomo / Meta 内核的 Proxy Group、Rule Provider、DNS 与 TUN 字段。
 - 地区分组依赖节点命名；脚本不能从节点 IP 精确反推真实地理位置。
 - 自动测速依赖节点名称筛选结果和测试地址可达性；某些机场限制测速或屏蔽测试站点时，自动组结果会不准确。
-- 中国域名规则集从 MetaCubeX/meta-rules-dat 下载，首次加载需要网络可访问 GitHub Raw。
+- 中国域名直接使用内核 GEOSITE 数据，不再额外下载 cn.mrs；若原配置明确设置了 geodata-loader，则尊重原值，否则补充 memconservative（Mihomo 默认内存保守加载模式）。
 - 个别 geosite 标签依赖 Mihomo geodata 版本；如果启动日志提示未知标签，应删除对应标签规则或更新 geodata。
 - 广告拦截可能误伤少数网站资源，无法保证拦截所有 App 内广告。
 - 关闭 IPv6 可能影响 IPv6-only 网络；只有确认 IPv6 代理链路完整时才建议重新开启。
-- 规则组和 DNS 字段会在配置加载时注入；FlClash 的本地 DNS/TUN 设置可能覆盖订阅脚本，需检查最终运行配置。
+- 规则组和 默认不注入 DNS 加固配置；如需启用，可在脚本顶部将 ENABLE_DNS_HARDENING 改为 true。启用后仍需检查最终运行配置与 FlClash 本地 DNS/TUN 设置。
 
 ## 参考
 
